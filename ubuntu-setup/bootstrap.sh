@@ -248,7 +248,9 @@ brew update
 # --- Formulae ---------------------------------------------------------------
 while IFS= read -r formula; do
   echo "==> $formula"
-  brew install "$formula"
+  # </dev/null: otherwise anything brew runs that reads stdin swallows the rest
+  # of the formula list, silently skipping those packages.
+  brew install "$formula" </dev/null
 done < <(yaml_list formulae)
 
 # --- Neovim config -----------------------------------------------------------
