@@ -27,6 +27,8 @@ already there. It's the macOS config without the clipboard commands
 (`:CopyRelPath`, `:CopyPwd`), since there's no system clipboard over SSH.
 Sets the system timezone to `America/New_York` (droplets default to UTC;
 change `TIMEZONE` in `bootstrap.sh` and `verify.sh` to use another).
+Sets the global git name, email and `push.autoSetupRemote` (overwriting any
+existing values; change them in `bootstrap.sh` and `verify.sh`).
 Also installs the Claude Code CLI. Safe to re-run. Finishes by running
 `verify.sh` (see below).
 

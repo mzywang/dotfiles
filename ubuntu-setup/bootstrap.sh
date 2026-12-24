@@ -6,6 +6,7 @@
 #   - the packages in packages.yaml (currently: gh, tmux, neovim)
 #   - ~/.config/nvim linked to this repo's ubuntu-setup/.config/nvim
 #   - the system timezone set to $TIMEZONE (America/New_York)
+#   - global git config: $GIT_NAME, $GIT_EMAIL, push.autoSetupRemote
 #   - the Claude Code CLI
 #
 # Runs ubuntu-setup/verify.sh at the end to confirm everything above is
@@ -39,6 +40,8 @@ set -euo pipefail
 
 BREW_USER="brewuser"
 TIMEZONE="America/New_York"
+GIT_NAME="Michael Wang"
+GIT_EMAIL="mzywang@gmail.com"
 
 ACTION="install"
 case "${1:-}" in
@@ -207,6 +210,12 @@ if [[ "$(timedatectl show --property=Timezone --value 2>/dev/null)" != "$TIMEZON
   echo "==> Setting timezone to $TIMEZONE"
   sudo timedatectl set-timezone "$TIMEZONE"
 fi
+
+# --- Git config ---------------------------------------------------------------
+echo "==> Setting git identity to $GIT_NAME <$GIT_EMAIL>"
+git config --global user.name "$GIT_NAME"
+git config --global user.email "$GIT_EMAIL"
+git config --global push.autoSetupRemote true   # plain 'git push' works on new branches
 
 # Run unattended: skip Homebrew's "press RETURN to continue" prompt and its
 # post-install environment hints.

@@ -112,6 +112,21 @@ else
   missing "timezone is $TIMEZONE (currently ${current_tz:-unknown})"
 fi
 
+# --- Git config ---------------------------------------------------------------
+# Keep these values in sync with bootstrap.sh.
+check_git_config() {
+  local key="$1" want="$2" got
+  got="$(git config --global --get "$key" 2>/dev/null || true)"
+  if [[ "$got" == "$want" ]]; then
+    ok "git $key is $want"
+  else
+    missing "git $key is $want (currently ${got:-unset})"
+  fi
+}
+check_git_config user.name "Michael Wang"
+check_git_config user.email "mzywang@gmail.com"
+check_git_config push.autoSetupRemote true
+
 # --- Claude Code CLI ---------------------------------------------------------
 resolved="$(command -v claude 2>/dev/null || true)"
 if [[ -n "$resolved" ]]; then
