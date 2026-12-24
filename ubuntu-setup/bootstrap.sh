@@ -6,6 +6,7 @@
 #   - the packages in packages.yaml (currently: gh, tmux, neovim)
 #   - ~/.config/nvim linked to this repo's ubuntu-setup/.config/nvim
 #   - the system timezone set to $TIMEZONE (America/New_York)
+#   - global git config: $GIT_NAME, $GIT_EMAIL, push.autoSetupRemote
 #   - the Claude Code CLI
 #
 # Runs ubuntu-setup/verify.sh at the end to confirm everything above is
@@ -39,6 +40,8 @@ set -euo pipefail
 
 BREW_USER="brewuser"
 TIMEZONE="America/New_York"
+GIT_NAME="Michael Wang"
+GIT_EMAIL="mzywang@gmail.com"
 
 ACTION="install"
 case "${1:-}" in
@@ -132,8 +135,13 @@ if [[ "$ACTION" == "verify" ]]; then
   exec "$BOOTSTRAP_DIR/verify.sh"
 fi
 
-BREW_BIN="/home/linuxbrew/.linuxbrew/bin/brew"
-[[ -x "$BREW_BIN" ]] || BREW_BIN="$HOME/.linuxbrew/bin/brew"
+# Sets BREW_BIN to wherever Homebrew is installed. Call again after installing
+# it: on a fresh machine neither path exists yet, so the first answer is a guess.
+find_brew() {
+  BREW_BIN="/home/linuxbrew/.linuxbrew/bin/brew"
+  [[ -x "$BREW_BIN" ]] || BREW_BIN="$HOME/.linuxbrew/bin/brew"
+}
+find_brew
 
 teardown() {
   export NONINTERACTIVE=1
@@ -203,6 +211,12 @@ if [[ "$(timedatectl show --property=Timezone --value 2>/dev/null)" != "$TIMEZON
   sudo timedatectl set-timezone "$TIMEZONE"
 fi
 
+# --- Git config ---------------------------------------------------------------
+echo "==> Setting git identity to $GIT_NAME <$GIT_EMAIL>"
+git config --global user.name "$GIT_NAME"
+git config --global user.email "$GIT_EMAIL"
+git config --global push.autoSetupRemote true   # plain 'git push' works on new branches
+
 # Run unattended: skip Homebrew's "press RETURN to continue" prompt and its
 # post-install environment hints.
 export NONINTERACTIVE=1
@@ -213,6 +227,9 @@ if ! command -v brew >/dev/null 2>&1; then
   echo "==> Installing Homebrew"
   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 fi
+
+find_brew
+[[ -x "$BREW_BIN" ]] || { echo "error: Homebrew not found after install (looked for $BREW_BIN)" >&2; exit 1; }
 
 # Make brew available in this shell session.
 eval "$("$BREW_BIN" shellenv)"
@@ -231,7 +248,9 @@ brew update
 # --- Formulae ---------------------------------------------------------------
 while IFS= read -r formula; do
   echo "==> $formula"
-  brew install "$formula"
+  # </dev/null: otherwise anything brew runs that reads stdin swallows the rest
+  # of the formula list, silently skipping those packages.
+  brew install "$formula" </dev/null
 done < <(yaml_list formulae)
 
 # --- Neovim config -----------------------------------------------------------
@@ -253,6 +272,10 @@ else
 fi
 
 # --- Claude Code CLI ----------------------------------------------------------
+# The installer puts claude in ~/.local/bin, which Ubuntu's ~/.profile only adds
+# to PATH at login if it already exists. Add it here so verify.sh sees claude on
+# the first run too; later logins get it from ~/.profile.
+export PATH="$HOME/.local/bin:$PATH"
 if ! command -v claude >/dev/null 2>&1; then
   echo "==> Installing Claude Code"
   curl -fsSL https://claude.ai/install.sh | bash
@@ -263,7 +286,7 @@ echo "==> Verifying installs"
 if "$BOOTSTRAP_DIR/verify.sh"; then
   echo
   echo "Done."
-  echo "Open a new shell (or 'source ~/.bashrc') to pick up Homebrew and the Claude Code CLI."
+  echo "Start a new login shell (e.g. 'su - $USER') to pick up Homebrew and the Claude Code CLI."
   echo "Then run 'gh auth login' and 'claude' to finish signing in."
 else
   echo
