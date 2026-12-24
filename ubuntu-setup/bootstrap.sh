@@ -132,8 +132,13 @@ if [[ "$ACTION" == "verify" ]]; then
   exec "$BOOTSTRAP_DIR/verify.sh"
 fi
 
-BREW_BIN="/home/linuxbrew/.linuxbrew/bin/brew"
-[[ -x "$BREW_BIN" ]] || BREW_BIN="$HOME/.linuxbrew/bin/brew"
+# Sets BREW_BIN to wherever Homebrew is installed. Call again after installing
+# it: on a fresh machine neither path exists yet, so the first answer is a guess.
+find_brew() {
+  BREW_BIN="/home/linuxbrew/.linuxbrew/bin/brew"
+  [[ -x "$BREW_BIN" ]] || BREW_BIN="$HOME/.linuxbrew/bin/brew"
+}
+find_brew
 
 teardown() {
   export NONINTERACTIVE=1
@@ -214,6 +219,9 @@ if ! command -v brew >/dev/null 2>&1; then
   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 fi
 
+find_brew
+[[ -x "$BREW_BIN" ]] || { echo "error: Homebrew not found after install (looked for $BREW_BIN)" >&2; exit 1; }
+
 # Make brew available in this shell session.
 eval "$("$BREW_BIN" shellenv)"
 
@@ -253,6 +261,10 @@ else
 fi
 
 # --- Claude Code CLI ----------------------------------------------------------
+# The installer puts claude in ~/.local/bin, which Ubuntu's ~/.profile only adds
+# to PATH at login if it already exists. Add it here so verify.sh sees claude on
+# the first run too; later logins get it from ~/.profile.
+export PATH="$HOME/.local/bin:$PATH"
 if ! command -v claude >/dev/null 2>&1; then
   echo "==> Installing Claude Code"
   curl -fsSL https://claude.ai/install.sh | bash
@@ -263,7 +275,7 @@ echo "==> Verifying installs"
 if "$BOOTSTRAP_DIR/verify.sh"; then
   echo
   echo "Done."
-  echo "Open a new shell (or 'source ~/.bashrc') to pick up Homebrew and the Claude Code CLI."
+  echo "Start a new login shell (e.g. 'su - $USER') to pick up Homebrew and the Claude Code CLI."
   echo "Then run 'gh auth login' and 'claude' to finish signing in."
 else
   echo
